@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>太陽系極速互動比對</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,1,0" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            background-color: #050505;
+            color: #e2e8f0;
+            font-family: 'Noto Sans TC', sans-serif;
+            overflow-x: hidden;
+            overflow-y: hidden; 
+        }
+        
+        .stars {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            background-image: 
+                radial-gradient(white, rgba(255,255,255,.2) 2px, transparent 3px),
+                radial-gradient(white, rgba(255,255,255,.1) 1px, transparent 2px);
+            background-size: 550px 550px, 350px 350px;
+            opacity: 0.6; z-index: -1;
+        }
+
+        .planet-container {
+            transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), 
+                        height 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            will-change: width, height;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0; 
+        }
+        
+        .planet-img {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+            pointer-events: none;
+        }
+
+        .planet-shadow {
+            box-shadow: inset -10px -10px 50px rgba(0,0,0,0.9); 
+        }
+
+        .star-glow {
+            box-shadow: 0 0 30px rgba(255, 200, 100, 0.4), inset 0 0 20px rgba(255,255,255,0.2);
+            filter: brightness(1.2); 
+        }
+
+        .planet-img.active {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
+        }
+        
+        .toggle-btn {
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .toggle-btn:hover { background-color: rgba(255, 255, 255, 0.05); }
+        
+        .toggle-btn.active-ref {
+            border-bottom: 2px solid #9ca3af;
+            background: linear-gradient(to top, rgba(156, 163, 175, 0.1), transparent);
+        }
+        .toggle-btn.active-target {
+            border-bottom: 2px solid #60a5fa;
+            background: linear-gradient(to top, rgba(59, 130, 246, 0.1), transparent);
+        }
+
+        .filter-chip {
+            font-size: 11px;
+            padding: 2px 10px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #9ca3af;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .filter-chip:hover { border-color: rgba(255,255,255,0.3); color: white; }
+        .filter-chip.active {
+            background-color: rgba(255,255,255,0.2);
+            border-color: transparent;
+            color: white;
+            font-weight: bold;
+        }
+
+        ::-webkit-scrollbar { height: 6px; width: 6px; }
+        ::-webkit-scrollbar-track { background: #111; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+
+        .glass-panel {
+            background: rgba(20, 20, 25, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+    <div class="stars"></div>
+
+    <header class="p-4 flex justify-between items-center z-20 glass-panel border-b border-white/10 shrink-0">
+        <h1 class="text-xl md:text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-500 flex items-center">
+            <span class="material-symbols-outlined mr-2">rocket_launch</span>
+            太陽系極速比對
+        </h1>
+        
+        <div class="text-right opacity-60 hover:opacity-100 transition-opacity duration-300">
+            <p class="text-xs text-gray-400 font-bold">車城國小南十字天文台</p>
+            <p class="text-[10px] text-gray-500 mt-0.5">教材設計：Lee</p>
+        </div>
+    </header>
+
+    <main class="flex-grow relative w-full h-full z-10" id="stage">
+        
+        <div class="absolute top-4 left-0 right-0 flex flex-col items-center pointer-events-none z-30 px-4 space-y-3">
+            <div class="glass-panel px-6 py-2 rounded-full flex items-center space-x-4 transition-all duration-300 shadow-lg">
+                <h3 class="text-lg font-bold text-gray-300" id="refNameTop">地球</h3>
+                <span class="font-mono text-xl italic font-black text-white/30">VS</span>
+                <h3 class="text-2xl font-bold text-blue-300 drop-shadow-md" id="targetNameTop">木星</h3>
+            </div>
+            <div class="inline-block glass-panel px-6 py-2 rounded-full text-lg font-mono text-cyan-300 transition-all duration-300 transform shadow-lg" id="ratioDisplay" style="opacity: 0;">載入中...</div>
+        </div>
+
+        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-white opacity-5 font-mono text-[15rem] italic font-black pointer-events-none select-none z-0">
+            VS
+        </div>
+
+        <div class="flex w-full h-full pb-8">
+            <div class="w-1/2 h-full flex flex-col items-end justify-end pr-8 md:pr-12 relative z-10">
+                <div class="flex items-center justify-end" style="height: 50vh;">
+                    <div class="planet-container rounded-full shadow-2xl bg-black" id="refContainer"></div>
+                </div>
+            </div>
+            <div class="w-1/2 h-full flex flex-col items-start justify-end pl-8 md:pl-12 relative z-10">
+                <div class="flex items-center justify-start" style="height: 50vh;">
+                    <div class="planet-container rounded-full shadow-2xl bg-black" id="targetContainer"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="glass-panel border-t border-white/10 shrink-0 flex flex-col md:flex-row h-auto md:h-64 z-30">
+        <div class="w-full md:w-2/3 flex flex-col border-b md:border-b-0 md:border-r border-white/10 bg-black/40">
+            <div class="flex border-b border-white/10 h-14 shrink-0">
+                <button id="btn-pick-ref" class="toggle-btn flex-1 flex flex-col items-center justify-center cursor-pointer" onclick="setPickingSide('ref')">
+                    <span class="text-[10px] text-gray-500 uppercase tracking-widest mb-0.5">修改左側</span>
+                    <span class="label text-sm font-bold text-gray-400" id="footerRefName">地球</span>
+                </button>
+                <div class="w-px h-full bg-white/10"></div>
+                <button id="btn-pick-target" class="toggle-btn flex-1 flex flex-col items-center justify-center cursor-pointer" onclick="setPickingSide('target')">
+                    <span class="text-[10px] text-gray-500 uppercase tracking-widest mb-0.5">修改右側</span>
+                    <span class="label text-sm font-bold text-gray-400" id="footerTargetName">木星</span>
+                </button>
+            </div>
+
+            <div class="flex items-center px-4 py-2 space-x-2 overflow-x-auto shrink-0 border-b border-white/5 no-scrollbar">
+                <button class="filter-chip active" onclick="setFilter('all', this)">全部</button>
+                <button class="filter-chip" onclick="setFilter('star', this)">恆星</button>
+                <button class="filter-chip" onclick="setFilter('planet', this)">行星</button>
+                <button class="filter-chip" onclick="setFilter('moon', this)">衛星</button>
+                <button class="filter-chip" onclick="setFilter('dwarf', this)">矮行星</button>
+            </div>
+
+            <div class="flex-grow p-4 overflow-x-auto whitespace-nowrap flex items-center space-x-3" id="planetList"></div>
+        </div>
+        
+        <div class="w-full md:w-1/3 p-6 flex flex-col justify-center bg-black/50 relative overflow-hidden">
+             <div class="absolute -right-4 -bottom-4 opacity-5 pointer-events-none">
+                 <span class="material-symbols-outlined text-[150px]">public</span>
+            </div>
+            <h2 class="text-2xl font-bold mb-1 text-white relative z-10" id="infoTitle">木星</h2>
+            <div class="text-3xl font-mono text-cyan-400 mb-3 relative z-10">
+                <span id="infoDia">0</span> <span class="text-sm text-gray-500">km</span>
+            </div>
+            <p class="text-xs text-gray-400 leading-relaxed relative z-10 h-20 overflow-y-auto pr-2" id="infoDesc">...</p>
+        </div>
+    </footer>
+
+    <script>
+        const celestialBodies = [
+            { id: 'sun', name: '太陽', dia: 1392700, type: 'star', desc: '太陽系的中心，巨大的熱電漿球。直徑是地球的109倍。' },
+            { id: 'mercury', name: '水星', dia: 4880, type: 'planet', desc: '最靠近太陽的行星，表面佈滿隕石坑，溫差極大。' },
+            { id: 'venus', name: '金星', dia: 12104, type: 'planet', desc: '太陽系最熱的行星，濃厚大氣層造成嚴重溫室效應。' },
+            { id: 'earth', name: '地球', dia: 12742, type: 'planet', desc: '我們的家園，表面71%被海洋覆蓋，孕育生命。' },
+            { id: 'moon', name: '月球', dia: 3474, type: 'moon', desc: '地球唯一的天然衛星，引力造成了潮汐現象。' },
+            { id: 'mars', name: '火星', dia: 6779, type: 'planet', desc: '紅色星球，擁有太陽系最高的奧林帕斯山。' },
+            { id: 'jupiter', name: '木星', dia: 139820, type: 'planet', desc: '太陽系最大的氣態巨行星，質量是其他行星總和的2.5倍。' },
+            { id: 'saturn', name: '土星', dia: 116460, type: 'planet', desc: '擁有壯觀的行星環，密度極低，甚至可以浮在水面上。' },
+            { id: 'uranus', name: '天王星', dia: 50724, type: 'planet', desc: '躺著自轉的冰巨行星，大氣中富含甲烷呈現青色。' },
+            { id: 'neptune', name: '海王星', dia: 49244, type: 'planet', desc: '距離太陽最遠，擁有太陽系最強烈的風暴。' },
+            
+            // 衛星
+            { id: 'ganymede', name: '木衛三', dia: 5268, type: 'moon', desc: '木星最大的衛星，也是太陽系最大的衛星，體積比水星還要大。' },
+            { id: 'titan', name: '土衛六', dia: 5150, type: 'moon', desc: '土星最大的衛星，擁有濃厚的大氣層和液態甲烷湖泊。' },
+            { id: 'callisto', name: '木衛四', dia: 4821, type: 'moon', desc: '木星第二大衛星，表面佈滿了全太陽系最古老的隕石坑。' },
+            { id: 'europa', name: '木衛二', dia: 3121, type: 'moon', desc: '木星的冰凍衛星，冰層下方可能擁有巨大的液態海洋。' },
+            
+            // 矮行星
+			{ id: 'pluto', name: '冥王星', dia: 2377, type: 'dwarf', desc: '矮行星，主要由岩石和冰組成，位於柯伊伯帶。' },
+            { id: 'eris', name: '鬩神星', dia: 2326, type: 'dwarf', desc: '位於柯伊伯帶的矮行星，大小與冥王星相近，質量甚至更重。' },
+            { id: 'ceres', name: '穀神星', dia: 939, type: 'dwarf', desc: '小行星帶中最大的天體，也是唯一位於內太陽系的矮行星。' },
+
+            // 恆星
+            { id: 'sirius', name: '天狼星', dia: 2381000, type: 'star', desc: '夜空中最亮的恆星，距離地球約 8.6 光年，直徑是太陽的 1.7 倍。' },
+            { id: 'altair', name: '河鼓二 (牛郎星)', dia: 2367000, type: 'star', desc: '天鷹座的主星。它自轉速度極快（約9小時一圈），導致整顆星球被離心力甩扁，赤道直徑比兩極寬了20%，形狀像個扁球體。' },
+            { id: 'vega', name: '織女一 (織女星)', dia: 3482000, type: 'star', desc: '天琴座的主星，呈現耀眼的藍白色。它是亮度的標準「0等星」，且因為歲差關係，曾在1萬多年前擔任過地球的北極星。' },
+			{ id: 'spica', name: '角宿一', dia: 10400000, type: 'star', desc: '室女座最亮的星。距離地球約 250 光年，直徑約為太陽的 7.5 倍。' },
+            { id: 'arcturus', name: '大角星', dia: 35320000, type: 'star', desc: '牧夫座的主星，全夜空第四亮的恆星，橙色巨星。' },
+            { id: 'rigel', name: '參宿七', dia: 109000000, type: 'star', desc: '獵戶座最亮的星，藍超巨星。如果把它放在太陽的位置，水星會被吞沒。' },
+			{ id: 'deneb', name: '天津四', dia: 282700000, type: 'star', desc: '天鵝座的尾巴，夏季大三角中最遠的一顆（2600光年）。它是一顆藍白超巨星，光度是太陽的20萬倍，若放在天狼星的位置，亮度將媲美滿月。' },
+            { id: 'betelgeuse', name: '參宿四', dia: 1234000000, type: 'star', desc: '獵戶座的紅超巨星，隨時可能爆發成超新星。' },
+            { id: 'uyscuti', name: '盾牌座 UY', dia: 2376000000, type: 'star', desc: '已知體積最大的恆星之一。光是繞它赤道一圈，光速都需要走 7 個小時。' }
+        ];
+
+        let state = { ref: 'earth', target: 'jupiter' };
+        let pickingMode = 'target'; 
+        let currentFilter = 'all'; 
+
+        function init() {
+            generateImages();
+            renderList();
+            updateView();
+        }
+
+        window.setPickingSide = (side) => {
+            pickingMode = side;
+            updateView();
+        }
+
+        window.setFilter = (type, btnElement) => {
+            currentFilter = type;
+            document.querySelectorAll('.filter-chip').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+            renderList();
+        }
+
+        function handleListClick(id) {
+            if (pickingMode === 'ref') {
+                if (state.target === id) state.target = state.ref;
+                state.ref = id;
+                pickingMode = 'target'; 
+            } else {
+                if (state.ref === id) state.ref = state.target;
+                state.target = id;
+            }
+            renderList();
+            updateView();
+        }
+
+        function generateImages() {
+            const containers = ['refContainer', 'targetContainer'];
+            const prefixes = ['ref-img-', 'target-img-'];
+            containers.forEach((containerId, index) => {
+                const container = document.getElementById(containerId);
+                let html = '';
+                celestialBodies.forEach(body => {
+                    const effectClass = body.type === 'star' ? 'star-glow' : 'planet-shadow';
+                    html += `<img id="${prefixes[index]}${body.id}" class="planet-img ${effectClass}" src="images/${body.id}.jpg" alt="${body.name}">`;
+                });
+                container.innerHTML = html;
+            });
+        }
+
+        function renderList() {
+            const list = document.getElementById('planetList');
+            list.innerHTML = '';
+            
+            const filteredBodies = celestialBodies.filter(body => {
+                if (currentFilter === 'all') return true;
+                return body.type === currentFilter;
+            });
+
+            filteredBodies.forEach(body => {
+                const isRef = state.ref === body.id;
+                const isTarget = state.target === body.id;
+                
+                let borderClass = 'border-gray-700 opacity-40';
+                let textClass = 'text-gray-500';
+                let scaleClass = 'hover:scale-105 hover:opacity-100';
+
+                if (isRef) {
+                    borderClass = 'border-gray-300 shadow-[0_0_10px_rgba(255,255,255,0.3)] opacity-100';
+                    textClass = 'text-gray-200';
+                    scaleClass = 'scale-105';
+                    if (pickingMode === 'ref') borderClass += ' ring-2 ring-white';
+                } else if (isTarget) {
+                    borderClass = 'border-blue-400 shadow-[0_0_10px_rgba(59,130,246,0.5)] opacity-100';
+                    textClass = 'text-blue-300';
+                    scaleClass = 'scale-105';
+                    if (pickingMode === 'target') borderClass += ' ring-2 ring-blue-400';
+                }
+
+                const btn = document.createElement('button');
+                btn.onclick = () => handleListClick(body.id);
+                btn.className = `group flex flex-col items-center min-w-[70px] transition-all duration-200 transform ${scaleClass}`;
+                
+                btn.innerHTML = `
+                    <div class="w-12 h-12 rounded-full border-2 ${borderClass} bg-black overflow-hidden mb-2 transition-all">
+                        <img src="images/${body.id}.jpg" class="w-full h-full object-cover">
+                    </div>
+                    <span class="text-[10px] font-bold tracking-wider ${textClass} transition-all">${body.name}</span>
+                `;
+                list.appendChild(btn);
+            });
+        }
+
+        function formatNum(n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+        
+        function formatBigNum(n) {
+            if (n >= 100000000) return (n / 100000000).toFixed(1) + '億';
+            if (n >= 10000) return (n / 10000).toFixed(1) + '萬';
+            if (n >= 1000) return formatNum(Math.round(n));
+            return n.toFixed(1);
+        }
+
+        function updateView() {
+            const refBody = celestialBodies.find(b => b.id === state.ref);
+            const targetBody = celestialBodies.find(b => b.id === state.target);
+
+            document.getElementById('refNameTop').textContent = refBody.name;
+            document.getElementById('targetNameTop').textContent = targetBody.name;
+            document.getElementById('footerRefName').textContent = refBody.name;
+            document.getElementById('footerTargetName').textContent = targetBody.name;
+
+            const btnRef = document.getElementById('btn-pick-ref');
+            const btnTarget = document.getElementById('btn-pick-target');
+
+            if (pickingMode === 'ref') {
+                btnRef.classList.add('active-ref');
+                btnRef.classList.remove('text-gray-500');
+                btnTarget.classList.remove('active-target');
+                btnTarget.classList.add('text-gray-500');
+            } else {
+                btnRef.classList.remove('active-ref');
+                btnRef.classList.add('text-gray-500');
+                btnTarget.classList.add('active-target');
+                btnTarget.classList.remove('text-gray-500');
+            }
+            renderList();
+
+            const diaRatio = targetBody.dia / refBody.dia;
+            const volRatio = Math.pow(diaRatio, 3);
+
+            let volText = "";
+            if (volRatio >= 1) {
+                volText = `${formatBigNum(volRatio)} 倍`;
+            } else {
+                let invVol = 1 / volRatio;
+                volText = `${formatBigNum(invVol)} 分之 1`;
+            }
+
+            document.getElementById('infoTitle').textContent = targetBody.name;
+            document.getElementById('infoDia').innerHTML = `
+                <div class="flex flex-col">
+                    <div>${formatNum(targetBody.dia)} <span class="text-sm text-gray-500">km</span></div>
+                    <div class="text-xs text-blue-300 mt-1 font-sans font-normal opacity-80">
+                        體積約是 ${refBody.name} 的 ${volText}
+                    </div>
+                </div>
+            `;
+            document.getElementById('infoDesc').textContent = targetBody.desc;
+
+            document.querySelectorAll('.planet-img').forEach(img => img.classList.remove('active'));
+            document.getElementById(`ref-img-${state.ref}`).classList.add('active');
+            document.getElementById(`target-img-${state.target}`).classList.add('active');
+
+            const containerBaseSize = Math.min(window.innerWidth * 0.4, window.innerHeight * 0.5); 
+            let refSize, targetSize;
+
+            if (diaRatio > 80) {
+                refSize = 3; targetSize = refSize * diaRatio;
+            } else if (diaRatio < 0.0125) {
+                targetSize = 3; refSize = targetSize * (1/diaRatio);
+            } else {
+                const maxDia = Math.max(refBody.dia, targetBody.dia);
+                const scale = containerBaseSize / maxDia;
+                refSize = Math.max(refBody.dia * scale, 15); 
+                targetSize = Math.max(targetBody.dia * scale, 15);
+            }
+
+            const MAX_LIMIT = window.innerWidth * 50;
+            if (targetSize > MAX_LIMIT) targetSize = MAX_LIMIT;
+            if (refSize > MAX_LIMIT) refSize = MAX_LIMIT;
+
+            document.getElementById('refContainer').style.width = `${refSize}px`;
+            document.getElementById('refContainer').style.height = `${refSize}px`;
+            document.getElementById('targetContainer').style.width = `${targetSize}px`;
+            document.getElementById('targetContainer').style.height = `${targetSize}px`;
+
+            const ratioDiv = document.getElementById('ratioDisplay');
+            let ratioText = "";
+            
+            if (diaRatio >= 1) {
+                ratioText = `${targetBody.name} 直徑約是 ${refBody.name} 的 ${diaRatio.toFixed(1)} 倍`;
+            } else {
+                let inv = Math.round(1 / diaRatio);
+                ratioText = `${targetBody.name} 直徑約是 ${refBody.name} 的 ${inv} 分之 1`;
+            }
+            if(Math.abs(diaRatio - 1) < 0.1) ratioText = "兩者大小相近";
+
+            ratioDiv.style.opacity = '0';
+            ratioDiv.style.transform = 'translateY(-10px)';
+            setTimeout(() => {
+                ratioDiv.textContent = ratioText;
+                ratioDiv.style.opacity = '1';
+                ratioDiv.style.transform = 'translateY(0)';
+            }, 200);
+        }
+
+        init();
+    </script>
+</body>
+</html>
